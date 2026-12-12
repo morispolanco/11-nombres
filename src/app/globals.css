@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #0d0709;
+  color: #fbf6f0;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(225, 29, 72, 0.14), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.11), transparent 32%);
+}
+
+.radio-glow {
+  box-shadow: 0 0 36px rgba(225, 29, 72, 0.24), inset 0 0 22px rgba(245, 158, 11, 0.08);
+}
+
+.wa-glow {
+  box-shadow: 0 0 28px rgba(37, 211, 102, 0.28);
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  70% { transform: scale(1.22); opacity: 0.2; }
+  100% { transform: scale(0.92); opacity: 0.9; }
+}
+.on-air-pulse {
+  animation: pulseRing 2s ease-in-out infinite;
+}
+
+@keyframes eqBounce {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar {
+  transform-origin: bottom;
+  animation: eqBounce 0.9s ease-in-out infinite;
+}
+.eq-paused .eq-bar {
+  animation-play-state: paused;
+  transform: scaleY(0.3);
+}
+
+.photo-card img {
+  transition: transform 0.5s ease;
+}
+.photo-card:hover img {
+  transform: scale(1.04);
+}
+
+input[type="range"].radio-range {
+  accent-color: #f59e0b;
+}

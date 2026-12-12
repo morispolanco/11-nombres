@@ -1,0 +1,35 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Episode {
+  id            String   @id @default(cuid())
+  season        String   @default("T1")
+  chapterNumber Int
+  title         String
+  airDate       String   @default("2026-12-12")
+  status        String   @default("publicado") // publicado | programado | borrador
+  synopsis      String   @default("")
+  fileName      String
+  mimeType      String   @default("audio/mpeg")
+  fileSize      Int      @default(0)
+  durationSec   Float    @default(0)
+  audioUrl      String
+  blobPathname  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([season, chapterNumber])
+  @@index([status])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
