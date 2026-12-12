@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/lib/auth';
-import { isEpisodeReleasedForPublic } from '@/lib/constants';
 
 export const runtime = 'nodejs';
 
@@ -25,16 +24,10 @@ export async function GET(request: Request) {
     const includeAll = searchParams.get('all') === '1';
     const isAdmin = includeAll ? await isAdminAuthenticated() : false;
 
-    const rows = await prisma.episode.findMany({
-      where: isAdmin ? undefined : { status: { in: ['publicado', 'programado'] } },
+    const episodes = await prisma.episode.findMany({
+      where: isAdmin ? undefined : { status: 'publicado' },
       orderBy: [{ season: 'asc' }, { chapterNumber: 'asc' }],
     });
-
-    const nowMs = Date.now();
-    const episodes = isAdmin
-      ? rows
-      : rows.filter(ep => isEpisodeReleasedForPublic(ep, nowMs));
-
     return NextResponse.json({ episodes });
   } catch (err) {
     console.error('GET /api/episodes error:', err);

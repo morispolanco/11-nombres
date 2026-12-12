@@ -25,33 +25,6 @@ export interface EpisodeDTO {
   updatedAt?: string;
 }
 
-export interface UpcomingEpisodePreview {
-  season: string;
-  chapterNumber: number;
-  title: string;
-  airDate: string;
-}
-
-/**
- * Determina si un capítulo ya debe aparecer en el portal público:
- * - "publicado": siempre visible.
- * - "programado": se desbloquea automáticamente al llegar su airDate a las 5:00 PM hora de Guatemala (UTC-6).
- * - "borrador": oculto al público.
- */
-export function isEpisodeReleasedForPublic(
-  ep: { status: string; airDate: string },
-  nowMs: number = Date.now()
-): boolean {
-  if (ep.status === 'publicado') return true;
-  if (ep.status === 'programado' && /^\d{4}-\d{2}-\d{2}$/.test(ep.airDate || '')) {
-    const releaseMs = Date.parse(`${ep.airDate}T17:00:00-06:00`);
-    if (Number.isFinite(releaseMs) && nowMs >= releaseMs) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export function formatDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec || 0));
   const m = Math.floor(s / 60);

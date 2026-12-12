@@ -2,10 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpDown,
   CalendarClock,
-  ListMusic,
-  Search,
   CheckCircle2,
   Copy,
   MessageCircle,
@@ -23,20 +20,16 @@ import {
   EpisodeDTO,
   formatDuration,
   SEASON_NAMES,
-  UpcomingEpisodePreview,
 } from '@/lib/constants';
 
 interface Props {
   initialEpisodes: EpisodeDTO[];
-  nextUpcoming: UpcomingEpisodePreview | null;
   waChannelUrl: string;
 }
 
 const SPEEDS = [0.85, 1, 1.25, 1.5];
 
-export default function PublicPortal({ initialEpisodes, nextUpcoming, waChannelUrl }: Props) {
-  const [indexQuery, setIndexQuery] = useState('');
-  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+export default function PublicPortal({ initialEpisodes, waChannelUrl }: Props) {
   const [episodes] = useState<EpisodeDTO[]>(initialEpisodes);
   const [seasonFilter, setSeasonFilter] = useState<string>('all');
   const [selectedEpId, setSelectedEpId] = useState<string>(() =>
@@ -111,19 +104,13 @@ export default function PublicPortal({ initialEpisodes, nextUpcoming, waChannelU
   );
   const currentEp = currentIndex >= 0 ? episodes[currentIndex] : null;
 
-  const filteredEpisodes = useMemo(() => {
-    const q = indexQuery.trim().toLowerCase();
-    const list = episodes.filter(e => {
-      const matchSeason = seasonFilter === 'all' || e.season === seasonFilter;
-      const matchQuery =
-        !q ||
-        e.title.toLowerCase().includes(q) ||
-        e.synopsis.toLowerCase().includes(q) ||
-        String(e.chapterNumber).includes(q);
-      return matchSeason && matchQuery;
-    });
-    return sortOrder === 'desc' ? [...list].reverse() : list;
-  }, [episodes, seasonFilter, indexQuery, sortOrder]);
+  const filteredEpisodes = useMemo(
+    () =>
+      seasonFilter === 'all'
+        ? episodes
+        : episodes.filter(e => e.season === seasonFilter),
+    [episodes, seasonFilter]
+  );
 
   const selectEpisode = (id: string, autoPlay = false) => {
     setSelectedEpId(id);
@@ -242,7 +229,7 @@ export default function PublicPortal({ initialEpisodes, nextUpcoming, waChannelU
               Capítulo actual
             </a>
             <a href="#temporadas" className="hover:text-ambar-300 transition">Temporadas</a>
-            <a href="#indice-capitulos" className="hover:text-ambar-300 transition">Índice de capítulos</a>
+            <a href="#capitulos-publicados" className="hover:text-ambar-300 transition">Capítulos</a>
             <a href="#estampas" className="hover:text-ambar-300 transition">Estampas Mitecas</a>
             <a href="#como-escuchar" className="hover:text-ambar-300 transition">Canal WhatsApp</a>
           </nav>
@@ -616,79 +603,23 @@ export default function PublicPortal({ initialEpisodes, nextUpcoming, waChannelU
           </div>
         </section>
 
-        {/* ÍNDICE DE CAPÍTULOS (CRECE AUTOMÁTICAMENTE CADA DÍA A LAS 5:00 PM) */}
-        <section id="indice-capitulos" className="space-y-5">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-1">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-ambar-400">
-                <ListMusic className="w-3.5 h-3.5" />
-                <span>Índice de Capítulos · Actualización Diaria 5:00 PM</span>
-              </span>
-              <h3 className="font-serif text-2xl sm:text-3xl font-bold text-marfil">
-                Índice de capítulos disponibles
-              </h3>
-              <p className="text-xs text-stone-400">
-                {episodes.length === 0
-                  ? 'Cada tarde a las 5:00 PM se suma automáticamente el nuevo capítulo al índice.'
-                  : `${episodes.length} ${episodes.length === 1 ? 'capítulo disponible' : 'capítulos disponibles'} hasta hoy · El índice crece automáticamente cada día a las 5:00 PM.`}
-              </p>
+        {/* CAPÍTULOS PUBLICADOS */}
+        <section id="capitulos-publicados" className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-widest text-ambar-400">Archivo Sonoro Oficial</span>
+              <h3 className="font-serif text-2xl sm:text-3xl font-bold text-marfil">Capítulos publicados</h3>
             </div>
-
-            {nextUpcoming && (
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-ambar-500/10 border border-ambar-400/35 text-xs text-ambar-300">
-                <CalendarClock className="w-4 h-4 shrink-0" />
-                <span>
-                  Próximo estreno: <strong>Cap. {nextUpcoming.chapterNumber}</strong> ({nextUpcoming.airDate} · 5:00 PM GT)
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Season Tabs + Search + Sort */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl bg-studio-900/80 border border-studio-700 p-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: 'all', label: 'Todas' },
-                { key: 'T1', label: 'T1 · Palabra de Hombre' },
-                { key: 'T2', label: 'T2 · Aguas de Tamasulapa' },
-                { key: 'T3', label: 'T3 · Sombra del Suchitán' },
-              ].map(tab => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setSeasonFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                    seasonFilter === tab.key
-                      ? 'bg-carmesi-500 text-white shadow'
-                      : 'bg-studio-950 text-stone-300 hover:text-ambar-300 border border-studio-800'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 sm:w-56">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={indexQuery}
-                  onChange={e => setIndexQuery(e.target.value)}
-                  placeholder="Buscar capítulo o título..."
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-marfil focus:outline-none focus:border-ambar-400"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setSortOrder(prev => (prev === 'desc' ? 'asc' : 'desc'))}
-                title="Cambiar orden del índice"
-                className="px-3 py-1.5 rounded-xl bg-studio-950 border border-studio-700 hover:border-ambar-400 text-xs text-stone-200 flex items-center gap-1.5 shrink-0"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 text-ambar-300" />
-                <span>{sortOrder === 'desc' ? 'Recientes' : 'Cap. 1 → N'}</span>
-              </button>
-            </div>
+            <select
+              value={seasonFilter}
+              onChange={e => setSeasonFilter(e.target.value)}
+              className="bg-studio-900 border border-studio-700 rounded-xl px-3 py-1.5 text-xs text-stone-200 focus:outline-none focus:border-ambar-400"
+            >
+              <option value="all">Todas las temporadas</option>
+              <option value="T1">Temporada 1 · Palabra de Hombre</option>
+              <option value="T2">Temporada 2 · Aguas de Tamasulapa</option>
+              <option value="T3">Temporada 3 · Sombra del Suchitán</option>
+            </select>
           </div>
 
           {filteredEpisodes.length === 0 ? (
@@ -698,99 +629,66 @@ export default function PublicPortal({ initialEpisodes, nextUpcoming, waChannelU
                   <CalendarClock className="w-6 h-6 text-ambar-300" />
                 </div>
                 <div>
-                  <h4 className="font-serif text-lg font-bold text-marfil">
-                    {episodes.length === 0
-                      ? 'Gran Estreno · 12 de diciembre a las 5:00 PM (GT)'
-                      : 'No hay capítulos que coincidan con tu búsqueda'}
-                  </h4>
-                  <p className="text-xs text-stone-400">
-                    {episodes.length === 0
-                      ? 'Los capítulos de Palabra de Hombre se irán sumando automáticamente a este índice cada tarde a las 5:00 PM.'
-                      : 'Prueba con otro número de capítulo o selecciona «Todas» en las temporadas.'}
-                  </p>
+                  <h4 className="font-serif text-lg font-bold text-marfil">Gran Estreno · 12 de diciembre a las 5:00 PM (GT)</h4>
+                  <p className="text-xs text-stone-400">Los capítulos de <em>Palabra de Hombre</em> aparecerán aquí y en el Canal de WhatsApp conforme se vayan estrenando cada tarde.</p>
                 </div>
               </div>
-              {episodes.length === 0 && (
-                <button
-                  type="button"
-                  onClick={joinWhatsApp}
-                  className="px-4 py-2.5 rounded-xl bg-whatsapp-500 hover:bg-whatsapp-600 text-studio-950 font-bold text-xs shrink-0 transition"
-                >
-                  Activar alertas en WhatsApp
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={joinWhatsApp}
+                className="px-4 py-2.5 rounded-xl bg-whatsapp-500 hover:bg-whatsapp-600 text-studio-950 font-bold text-xs shrink-0 transition"
+              >
+                Activar alertas en WhatsApp
+              </button>
             </div>
           ) : (
-            <ol className="divide-y divide-studio-800 rounded-3xl bg-studio-900/90 border border-studio-700 overflow-hidden">
-              {filteredEpisodes.map(ep => {
-                const isSelected = currentEp?.id === ep.id;
-                return (
-                  <li
-                    key={ep.id}
-                    className={`p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition ${
-                      isSelected ? 'bg-carmesi-900/20' : 'hover:bg-studio-800/60'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <span
-                        className={`w-11 h-11 rounded-2xl font-mono font-bold text-sm flex items-center justify-center shrink-0 border ${
-                          isSelected
-                            ? 'bg-carmesi-500 text-white border-carmesi-400'
-                            : 'bg-studio-950 text-ambar-300 border-studio-700'
-                        }`}
-                      >
-                        {String(ep.chapterNumber).padStart(2, '0')}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredEpisodes.map(ep => (
+                <article
+                  key={ep.id}
+                  className="rounded-2xl bg-studio-900 border border-studio-700 hover:border-ambar-400/60 p-5 flex flex-col justify-between gap-4 transition"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-carmesi-500/20 text-carmesi-300 border border-carmesi-500/35">
+                        {SEASON_NAMES[ep.season] || ep.season}
                       </span>
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-studio-950 text-ambar-300 border border-studio-700">
-                            {SEASON_NAMES[ep.season] || ep.season}
-                          </span>
-                          <span className="text-[11px] font-mono text-stone-400">
-                            {ep.airDate} · {formatDuration(ep.durationSec)}
-                          </span>
-                          {isSelected && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-carmesi-500/25 text-carmesi-200 border border-carmesi-500/40">
-                              {isPlaying ? 'En reproducción' : 'Seleccionado'}
-                            </span>
-                          )}
-                        </div>
-                        <h4 className="font-serif text-base sm:text-lg font-bold text-marfil truncate">
-                          Capítulo {ep.chapterNumber}: {ep.title}
-                        </h4>
-                        {ep.synopsis && (
-                          <p className="text-xs text-stone-400 line-clamp-2">{ep.synopsis}</p>
-                        )}
-                      </div>
+                      <span className="text-[11px] text-stone-400 font-mono">
+                        {ep.airDate} · {formatDuration(ep.durationSec)}
+                      </span>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0 pl-14 sm:pl-0">
+                    <h4 className="font-serif text-lg font-bold text-marfil">
+                      Capítulo {ep.chapterNumber}: {ep.title}
+                    </h4>
+                    {ep.synopsis && <p className="text-xs text-stone-300 leading-relaxed">{ep.synopsis}</p>}
+                  </div>
+                  <div className="space-y-2.5">
+                    <audio controls preload="metadata" src={ep.audioUrl} className="w-full h-10" />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <button
                         type="button"
                         onClick={() => {
                           selectEpisode(ep.id, true);
-                          document
-                            .getElementById('reproductor-actual')
-                            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          document.getElementById('reproductor-actual')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-carmesi-500 to-ambar-500 hover:from-carmesi-600 hover:to-ambar-600 text-white font-bold text-xs flex items-center gap-1.5 shadow transition"
+                        className="px-2.5 py-1 rounded-lg bg-carmesi-500/20 hover:bg-carmesi-500/35 border border-carmesi-500/40 text-carmesi-200 font-semibold flex items-center gap-1 transition"
                       >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Escuchar</span>
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>Escuchar en reproductor principal</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => shareWhatsApp(ep)}
-                        title="Compartir capítulo por WhatsApp"
-                        className="p-2 rounded-xl bg-whatsapp-500/15 hover:bg-whatsapp-500/25 border border-whatsapp-500/40 text-whatsapp-400 transition"
+                        className="text-whatsapp-400 hover:text-whatsapp-300 font-semibold flex items-center gap-1"
                       >
-                        <Share2 className="w-4 h-4" />
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Compartir</span>
                       </button>
                     </div>
-                  </li>
-                );
-              })}
-            </ol>
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
         </section>
 
