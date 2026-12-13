@@ -13,6 +13,7 @@ export interface ChapterDTO {
   season: string;
   chapterNumber: number;
   title: string;
+  episodeUrl?: string;
   airDate: string;
   status: string;
   synopsis: string;
@@ -41,14 +42,13 @@ export function isChapterReleasedForPublic(
 
 export function buildWhatsAppCaption(ch: ChapterDTO, waChannelUrl: string): string {
   const seasonLabel = SEASON_NAMES[ch.season] || ch.season;
-  const syn = ch.synopsis ? `
-
-${ch.synopsis}` : '';
+  const syn = ch.synopsis ? `\n\n${ch.synopsis}` : '';
+  const listenUrl = ch.episodeUrl?.trim() || waChannelUrl;
   return `🎙️ *LOS ONCE NOMBRES* · ${seasonLabel}
 📻 *Capítulo ${ch.chapterNumber}: ${ch.title}*${syn}
 
 🕔 Emisión diaria 5:00 PM (hora de Guatemala)
 📍 Asunción Mita, Jutiapa
-👉 Escúchalo en nuestro Canal Oficial de WhatsApp:
-${waChannelUrl}`;
+👉 Escúchalo aquí:
+${listenUrl}`;
 }

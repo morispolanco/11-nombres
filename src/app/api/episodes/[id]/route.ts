@@ -29,6 +29,16 @@ export async function PATCH(
     if (body.chapterNumber !== undefined) data.chapterNumber = Math.max(1, Number(body.chapterNumber));
     if (body.airDate !== undefined) data.airDate = String(body.airDate);
     if (body.synopsis !== undefined) data.synopsis = String(body.synopsis).trim();
+    if (body.episodeUrl !== undefined) {
+      const cleanUrl = String(body.episodeUrl || '').trim();
+      if (cleanUrl && !/^https?:\/\/\S+$/i.test(cleanUrl)) {
+        return NextResponse.json(
+          { error: 'El enlace del episodio debe comenzar con https:// o http://' },
+          { status: 400 }
+        );
+      }
+      data.audioUrl = cleanUrl;
+    }
 
     const updated = await prisma.episode.update({
       where: { id },
@@ -38,6 +48,7 @@ export async function PATCH(
         season: true,
         chapterNumber: true,
         title: true,
+        audioUrl: true,
         airDate: true,
         status: true,
         synopsis: true,
@@ -45,7 +56,8 @@ export async function PATCH(
         updatedAt: true,
       },
     });
-    return NextResponse.json({ episode: updated });
+    const { audioUrl, ...rest } = updated;
+    return NextResponse.json({ episode: { ...rest, episodeUrl: audioUrl || '' } });
   } catch (err) {
     console.error('PATCH /api/episodes/[id] error:', err);
     const detail = err instanceof Error ? err.message : 'Error desconocido';

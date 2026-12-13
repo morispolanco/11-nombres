@@ -8,10 +8,12 @@ import {
   BookOpen,
   CheckCircle2,
   Copy,
+  ExternalLink,
   EyeOff,
   FileText,
   Globe,
   KeyRound,
+  Link2,
   Lock,
   Pencil,
   Radio,
@@ -38,11 +40,12 @@ export default function AdminPage() {
   const [waDraft, setWaDraft] = useState(DEFAULT_WA_CHANNEL_URL);
   const [showSettings, setShowSettings] = useState(false);
 
-  // Chapter Form (text only)
+  // Chapter Form (text + external episode link)
   const [editId, setEditId] = useState('');
   const [season, setSeason] = useState('T1');
   const [chapterNumber, setChapterNumber] = useState(1);
   const [title, setTitle] = useState('');
+  const [episodeUrl, setEpisodeUrl] = useState('');
   const [airDate, setAirDate] = useState('2026-12-12');
   const [status, setStatus] = useState('publicado');
   const [synopsis, setSynopsis] = useState('');
@@ -119,6 +122,7 @@ export default function AdminPage() {
   const resetForm = () => {
     setEditId('');
     setTitle('');
+    setEpisodeUrl('');
     setAirDate('2026-12-12');
     setStatus('publicado');
     setSynopsis('');
@@ -131,6 +135,12 @@ export default function AdminPage() {
       return;
     }
 
+    const cleanUrl = episodeUrl.trim();
+    if (cleanUrl && !/^https?:\/\/\S+$/i.test(cleanUrl)) {
+      showToast('El enlace del episodio debe comenzar con https:// o http://');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(editId ? `/api/episodes/${editId}` : '/api/episodes', {
@@ -140,6 +150,7 @@ export default function AdminPage() {
           season,
           chapterNumber,
           title: title.trim(),
+          episodeUrl: cleanUrl,
           airDate,
           status,
           synopsis: synopsis.trim(),
@@ -404,6 +415,20 @@ export default function AdminPage() {
                   />
                 </div>
 
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-stone-300 flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5 text-whatsapp-400" />
+                    <span>Enlace del episodio para escuchar (opcional)</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={episodeUrl}
+                    onChange={e => setEpisodeUrl(e.target.value)}
+                    placeholder="https://whatsapp.com/channel/... o enlace externo"
+                    className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
+                  />
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-stone-300">Fecha (5:00 PM GT)</label>
@@ -501,6 +526,17 @@ export default function AdminPage() {
                           <h3 className="font-serif text-base font-bold text-marfil">
                             Cap. {ch.chapterNumber}: {ch.title}
                           </h3>
+                          {ch.episodeUrl && (
+                            <a
+                              href={ch.episodeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-[11px] text-whatsapp-400 hover:underline break-all"
+                            >
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                              <span>{ch.episodeUrl}</span>
+                            </a>
+                          )}
                           {ch.synopsis && (
                             <p className="text-xs text-stone-400 whitespace-pre-line line-clamp-3">{ch.synopsis}</p>
                           )}
@@ -533,6 +569,7 @@ export default function AdminPage() {
                               setSeason(ch.season);
                               setChapterNumber(ch.chapterNumber);
                               setTitle(ch.title);
+                              setEpisodeUrl(ch.episodeUrl || '');
                               setAirDate(ch.airDate);
                               setStatus(ch.status);
                               setSynopsis(ch.synopsis);

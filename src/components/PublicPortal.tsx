@@ -9,6 +9,8 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
+  Headphones,
   MessageCircle,
   Radio,
   Search,
@@ -373,7 +375,19 @@ export default function PublicPortal({
                         </div>
                       </button>
 
-                      <div className="flex items-center gap-2 shrink-0 pl-14 sm:pl-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 pl-14 sm:pl-0">
+                        {ch.episodeUrl && (
+                          <a
+                            href={ch.episodeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-1.5 rounded-xl bg-whatsapp-500 hover:bg-whatsapp-600 text-studio-950 text-xs font-bold flex items-center gap-1.5 transition shadow"
+                          >
+                            <Headphones className="w-3.5 h-3.5" />
+                            <span>Escuchar</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() => setExpandedId(isOpen ? null : ch.id)}
@@ -399,14 +413,27 @@ export default function PublicPortal({
                           {ch.synopsis || 'Sin comentario registrado todavía.'}
                         </div>
                         <div className="flex flex-wrap items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={joinWhatsApp}
-                            className="px-4 py-2 rounded-xl bg-whatsapp-500 hover:bg-whatsapp-600 text-studio-950 font-bold text-xs flex items-center gap-1.5 transition"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                            <span>Escuchar este capítulo en el Canal de WhatsApp</span>
-                          </button>
+                          {ch.episodeUrl ? (
+                            <a
+                              href={ch.episodeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-4 py-2 rounded-xl bg-whatsapp-500 hover:bg-whatsapp-600 text-studio-950 font-bold text-xs flex items-center gap-1.5 transition"
+                            >
+                              <Headphones className="w-4 h-4" />
+                              <span>Escuchar este episodio</span>
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={joinWhatsApp}
+                              className="px-4 py-2 rounded-xl bg-whatsapp-500 hover:bg-whatsapp-600 text-studio-950 font-bold text-xs flex items-center gap-1.5 transition"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                              <span>Escuchar este capítulo en el Canal de WhatsApp</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}

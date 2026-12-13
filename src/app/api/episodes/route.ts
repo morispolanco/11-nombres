@@ -5,6 +5,13 @@ import { isChapterReleasedForPublic } from '@/lib/constants';
 
 export const runtime = 'nodejs';
 
+function normalizeEpisodeUrl(raw: unknown): { url: string; valid: boolean } {
+  const value = String(raw || '').trim();
+  if (!value) return { url: '', valid: true };
+  if (/^https?:\/\/\S+$/i.test(value)) return { url: value, valid: true };
+  return { url: '', valid: false };
+}
+
 export async function GET(request: Request) {
   try {
     await ensureDatabaseTables();
@@ -20,6 +27,7 @@ export async function GET(request: Request) {
         season: true,
         chapterNumber: true,
         title: true,
+        audioUrl: true,
         airDate: true,
         status: true,
         synopsis: true,
@@ -29,9 +37,14 @@ export async function GET(request: Request) {
     });
 
     const nowMs = Date.now();
-    const episodes = isAdmin
+    const filtered = isAdmin
       ? rows
       : rows.filter(ch => isChapterReleasedForPublic(ch, nowMs));
+
+    const episodes = filtered.map(({ audioUrl, ...rest }) => ({
+      ...rest,
+      episodeUrl: audioUrl || '',
+    }));
 
     return NextResponse.json({ episodes });
   } catch (err) {
@@ -54,11 +67,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'El título del capítulo es obligatorio.' }, { status: 400 });
     }
 
-    const episode = await prisma.episode.create({
+    const parsedUrl = normalizeEpisodeUrl(body.episodeUrl);
+    if (!parsedUrl.valid) {
+      return NextResponse.json(
+        { error: 'El enlace del episodio debe comenzar con https:// o http://' },
+        { status: 400 }
+      );
+    }
+
+    const created = await prisma.episode.create({
       data: {
         season: String(body.season || 'T1'),
         chapterNumber: Math.max(1, Number(body.chapterNumber || 1)),
         title,
+        audioUrl: parsedUrl.url,
         airDate: String(body.airDate || '2026-12-12'),
         status: String(body.status || 'publicado'),
         synopsis: String(body.synopsis || '').trim(),
@@ -68,6 +90,7 @@ export async function POST(request: Request) {
         season: true,
         chapterNumber: true,
         title: true,
+        audioUrl: true,
         airDate: true,
         status: true,
         synopsis: true,
@@ -76,7 +99,8 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json({ episode }, { status: 201 });
+    const { audioUrl, ...rest } = created;
+    return NextResponse.json({ episode: { ...rest, episodeUrl: audioUrl || '' } }, { status: 201 });
   } catch (err) {
     console.error('POST /api/episodes error:', err);
     const detail = err instanceof Error ? err.message : 'Error desconocido';
