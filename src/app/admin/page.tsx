@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   Copy,
@@ -23,12 +24,14 @@ import {
   DEFAULT_WA_CHANNEL_URL,
   SEASON_NAMES,
 } from '@/lib/constants';
+import AdminAnalytics from '@/components/AdminAnalytics';
 
 export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
+  const [activeTab, setActiveTab] = useState<'chapters' | 'analytics'>('chapters');
 
   const [chapters, setChapters] = useState<ChapterDTO[]>([]);
   const [waChannelUrl, setWaChannelUrl] = useState(DEFAULT_WA_CHANNEL_URL);
@@ -265,7 +268,7 @@ export default function AdminPage() {
             </div>
             <div>
               <h1 className="font-serif text-lg font-bold text-marfil">Los Once Nombres · Admin</h1>
-              <p className="text-[11px] text-ambar-300">Índice de Capítulos Comentados</p>
+              <p className="text-[11px] text-ambar-300">Capítulos comentados y analítica</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -274,7 +277,7 @@ export default function AdminPage() {
               className="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-ambar-400/50 text-ambar-300 text-xs font-bold flex items-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Ver Portal Público</span>
+              <span className="hidden sm:inline">Ver Portal Público</span>
             </Link>
             <button
               type="button"
@@ -296,252 +299,286 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
-        {/* KPIs */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
-            <p className="text-[11px] uppercase tracking-wider text-stone-400">Total de capítulos</p>
-            <p className="font-serif text-2xl font-bold text-marfil mt-1">{chapters.length}</p>
-          </div>
-          <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
-            <p className="text-[11px] uppercase tracking-wider text-stone-400">Publicados</p>
-            <p className="font-serif text-2xl font-bold text-whatsapp-400 mt-1">
-              {chapters.filter(c => c.status === 'publicado').length}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
-            <p className="text-[11px] uppercase tracking-wider text-stone-400">Programados (5:00 PM GT)</p>
-            <p className="font-serif text-2xl font-bold text-ambar-300 mt-1">
-              {chapters.filter(c => c.status === 'programado').length}
-            </p>
-          </div>
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        {/* Section Tabs */}
+        <div className="flex items-center gap-2 border-b border-studio-800 pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('chapters')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+              activeTab === 'chapters'
+                ? 'bg-ambar-500 text-studio-950'
+                : 'bg-studio-900 text-stone-300 border border-studio-700 hover:border-ambar-400/50'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Capítulos</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('analytics')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition ${
+              activeTab === 'analytics'
+                ? 'bg-ambar-500 text-studio-950'
+                : 'bg-studio-900 text-stone-300 border border-studio-700 hover:border-ambar-400/50'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Analítica de visitantes</span>
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="lg:col-span-5 rounded-3xl bg-studio-900 border border-studio-700 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-bold text-marfil flex items-center gap-2">
-                <FileText className="w-5 h-5 text-ambar-400" />
-                <span>{editId ? `Editando Capítulo ${chapterNumber}` : 'Nuevo capítulo comentado'}</span>
-              </h2>
-              {editId && (
-                <button type="button" onClick={resetForm} className="text-xs text-stone-400 hover:text-ambar-300 underline">
-                  Cancelar
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-stone-300">Temporada</label>
-                <select
-                  value={season}
-                  onChange={e => setSeason(e.target.value)}
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
-                >
-                  <option value="T1">T1 · Palabra de Hombre</option>
-                  <option value="T2">T2 · Aguas de Tamasulapa</option>
-                  <option value="T3">T3 · Sombra del Suchitán</option>
-                </select>
+        {activeTab === 'analytics' ? (
+          <AdminAnalytics onNotify={showToast} />
+        ) : (
+          <div className="space-y-8">
+            {/* KPIs */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-stone-400">Total de capítulos</p>
+                <p className="font-serif text-2xl font-bold text-marfil mt-1">{chapters.length}</p>
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-stone-300">N.º de capítulo</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={chapterNumber}
-                  onChange={e => setChapterNumber(Number(e.target.value) || 1)}
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
-                />
+              <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-stone-400">Publicados</p>
+                <p className="font-serif text-2xl font-bold text-whatsapp-400 mt-1">
+                  {chapters.filter(c => c.status === 'publicado').length}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
+                <p className="text-[11px] uppercase tracking-wider text-stone-400">Programados (5:00 PM GT)</p>
+                <p className="font-serif text-2xl font-bold text-ambar-300 mt-1">
+                  {chapters.filter(c => c.status === 'programado').length}
+                </p>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-stone-300">Título del capítulo</label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="Ej.: El puesto y el camión"
-                className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-sm text-marfil"
-              />
-            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Form */}
+              <form onSubmit={handleSubmit} className="lg:col-span-5 rounded-3xl bg-studio-900 border border-studio-700 p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-serif text-xl font-bold text-marfil flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-ambar-400" />
+                    <span>{editId ? `Editando Capítulo ${chapterNumber}` : 'Nuevo capítulo comentado'}</span>
+                  </h2>
+                  {editId && (
+                    <button type="button" onClick={resetForm} className="text-xs text-stone-400 hover:text-ambar-300 underline">
+                      Cancelar
+                    </button>
+                  )}
+                </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-stone-300">Fecha (5:00 PM GT)</label>
-                <input
-                  type="date"
-                  value={airDate}
-                  onChange={e => setAirDate(e.target.value)}
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-stone-300">Estado</label>
-                <select
-                  value={status}
-                  onChange={e => setStatus(e.target.value)}
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
-                >
-                  <option value="publicado">Publicado</option>
-                  <option value="programado">Programado (5:00 PM)</option>
-                  <option value="borrador">Borrador</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-stone-300">Comentario / resumen del capítulo</label>
-              <textarea
-                rows={7}
-                value={synopsis}
-                onChange={e => setSynopsis(e.target.value)}
-                placeholder="Escribe aquí el comentario o resumen del capítulo..."
-                className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2.5 text-xs text-marfil leading-relaxed resize-y"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-carmesi-500 to-ambar-500 hover:from-carmesi-600 hover:to-ambar-600 text-white font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <Save className="w-4 h-4" />
-              <span>{submitting ? 'Guardando...' : editId ? 'Actualizar capítulo' : 'Guardar capítulo'}</span>
-            </button>
-          </form>
-
-          {/* List */}
-          <div className="lg:col-span-7 rounded-3xl bg-studio-900 border border-studio-700 p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="font-serif text-xl font-bold text-marfil flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-ambar-400" />
-                <span>Capítulos registrados</span>
-              </h2>
-              <div className="flex gap-2">
-                <select
-                  value={filterSeason}
-                  onChange={e => setFilterSeason(e.target.value)}
-                  className="bg-studio-950 border border-studio-700 rounded-xl px-2.5 py-1.5 text-xs text-stone-200"
-                >
-                  <option value="all">Todas</option>
-                  <option value="T1">T1</option>
-                  <option value="T2">T2</option>
-                  <option value="T3">T3</option>
-                </select>
-                <select
-                  value={filterStatus}
-                  onChange={e => setFilterStatus(e.target.value)}
-                  className="bg-studio-950 border border-studio-700 rounded-xl px-2.5 py-1.5 text-xs text-stone-200"
-                >
-                  <option value="all">Todos</option>
-                  <option value="publicado">Publicados</option>
-                  <option value="programado">Programados</option>
-                  <option value="borrador">Borradores</option>
-                </select>
-              </div>
-            </div>
-
-            {filtered.length === 0 ? (
-              <div className="rounded-2xl bg-studio-950/60 border border-dashed border-studio-700 p-8 text-center text-xs text-stone-400">
-                Aún no hay capítulos en esta vista. Registra el primero desde el formulario.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filtered.map(ch => (
-                  <div key={ch.id} className="rounded-2xl bg-studio-950/85 border border-studio-700 p-4 space-y-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border border-studio-600 text-ambar-300">
-                          {ch.status}
-                        </span>
-                        <span className="text-[11px] font-semibold text-ambar-300">
-                          {SEASON_NAMES[ch.season] || ch.season}
-                        </span>
-                        <span className="text-[11px] text-stone-400 font-mono">{ch.airDate}</span>
-                      </div>
-                      <h3 className="font-serif text-base font-bold text-marfil">
-                        Cap. {ch.chapterNumber}: {ch.title}
-                      </h3>
-                      {ch.synopsis && (
-                        <p className="text-xs text-stone-400 whitespace-pre-line line-clamp-3">{ch.synopsis}</p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => togglePublish(ch)}
-                        className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-marfil flex items-center gap-1"
-                      >
-                        {ch.status === 'publicado' ? <EyeOff className="w-3.5 h-3.5 text-whatsapp-400" /> : <Globe className="w-3.5 h-3.5 text-whatsapp-400" />}
-                        <span>{ch.status === 'publicado' ? 'Pasar a borrador' : 'Publicar'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await navigator.clipboard.writeText(buildWhatsAppCaption(ch, waChannelUrl));
-                          showToast('Texto copiado para pegar en el Canal de WhatsApp.');
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-whatsapp-500/15 hover:bg-whatsapp-500/25 border border-whatsapp-500/40 text-[11px] font-semibold text-whatsapp-400 flex items-center gap-1"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copiar WhatsApp</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditId(ch.id);
-                          setSeason(ch.season);
-                          setChapterNumber(ch.chapterNumber);
-                          setTitle(ch.title);
-                          setAirDate(ch.airDate);
-                          setStatus(ch.status);
-                          setSynopsis(ch.synopsis);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-stone-200 flex items-center gap-1"
-                      >
-                        <Pencil className="w-3.5 h-3.5 text-ambar-300" />
-                        <span>Editar</span>
-                      </button>
-                      {confirmDeleteId === ch.id ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => deleteChapter(ch.id)}
-                            className="px-2.5 py-1.5 rounded-lg bg-carmesi-600 text-[11px] font-bold text-white"
-                          >
-                            Confirmar eliminar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="px-2 py-1.5 rounded-lg bg-studio-800 text-[11px] text-stone-300"
-                          >
-                            Cancelar
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(ch.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-studio-900 hover:bg-carmesi-900/50 border border-studio-700 text-[11px] font-semibold text-carmesi-300 flex items-center gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Eliminar</span>
-                        </button>
-                      )}
-                    </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-300">Temporada</label>
+                    <select
+                      value={season}
+                      onChange={e => setSeason(e.target.value)}
+                      className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
+                    >
+                      <option value="T1">T1 · Palabra de Hombre</option>
+                      <option value="T2">T2 · Aguas de Tamasulapa</option>
+                      <option value="T3">T3 · Sombra del Suchitán</option>
+                    </select>
                   </div>
-                ))}
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-300">N.º de capítulo</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={chapterNumber}
+                      onChange={e => setChapterNumber(Number(e.target.value) || 1)}
+                      className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-stone-300">Título del capítulo</label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                    placeholder="Ej.: El puesto y el camión"
+                    className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-sm text-marfil"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-300">Fecha (5:00 PM GT)</label>
+                    <input
+                      type="date"
+                      value={airDate}
+                      onChange={e => setAirDate(e.target.value)}
+                      className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-stone-300">Estado</label>
+                    <select
+                      value={status}
+                      onChange={e => setStatus(e.target.value)}
+                      className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
+                    >
+                      <option value="publicado">Publicado</option>
+                      <option value="programado">Programado (5:00 PM)</option>
+                      <option value="borrador">Borrador</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-stone-300">Comentario / resumen del capítulo</label>
+                  <textarea
+                    rows={7}
+                    value={synopsis}
+                    onChange={e => setSynopsis(e.target.value)}
+                    placeholder="Escribe aquí el comentario o resumen del capítulo..."
+                    className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2.5 text-xs text-marfil leading-relaxed resize-y"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-carmesi-500 to-ambar-500 hover:from-carmesi-600 hover:to-ambar-600 text-white font-bold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{submitting ? 'Guardando...' : editId ? 'Actualizar capítulo' : 'Guardar capítulo'}</span>
+                </button>
+              </form>
+
+              {/* List */}
+              <div className="lg:col-span-7 rounded-3xl bg-studio-900 border border-studio-700 p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h2 className="font-serif text-xl font-bold text-marfil flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-ambar-400" />
+                    <span>Capítulos registrados</span>
+                  </h2>
+                  <div className="flex gap-2">
+                    <select
+                      value={filterSeason}
+                      onChange={e => setFilterSeason(e.target.value)}
+                      className="bg-studio-950 border border-studio-700 rounded-xl px-2.5 py-1.5 text-xs text-stone-200"
+                    >
+                      <option value="all">Todas</option>
+                      <option value="T1">T1</option>
+                      <option value="T2">T2</option>
+                      <option value="T3">T3</option>
+                    </select>
+                    <select
+                      value={filterStatus}
+                      onChange={e => setFilterStatus(e.target.value)}
+                      className="bg-studio-950 border border-studio-700 rounded-xl px-2.5 py-1.5 text-xs text-stone-200"
+                    >
+                      <option value="all">Todos</option>
+                      <option value="publicado">Publicados</option>
+                      <option value="programado">Programados</option>
+                      <option value="borrador">Borradores</option>
+                    </select>
+                  </div>
+                </div>
+
+                {filtered.length === 0 ? (
+                  <div className="rounded-2xl bg-studio-950/60 border border-dashed border-studio-700 p-8 text-center text-xs text-stone-400">
+                    Aún no hay capítulos en esta vista. Registra el primero desde el formulario.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filtered.map(ch => (
+                      <div key={ch.id} className="rounded-2xl bg-studio-950/85 border border-studio-700 p-4 space-y-3">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border border-studio-600 text-ambar-300">
+                              {ch.status}
+                            </span>
+                            <span className="text-[11px] font-semibold text-ambar-300">
+                              {SEASON_NAMES[ch.season] || ch.season}
+                            </span>
+                            <span className="text-[11px] text-stone-400 font-mono">{ch.airDate}</span>
+                          </div>
+                          <h3 className="font-serif text-base font-bold text-marfil">
+                            Cap. {ch.chapterNumber}: {ch.title}
+                          </h3>
+                          {ch.synopsis && (
+                            <p className="text-xs text-stone-400 whitespace-pre-line line-clamp-3">{ch.synopsis}</p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => togglePublish(ch)}
+                            className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-marfil flex items-center gap-1"
+                          >
+                            {ch.status === 'publicado' ? <EyeOff className="w-3.5 h-3.5 text-whatsapp-400" /> : <Globe className="w-3.5 h-3.5 text-whatsapp-400" />}
+                            <span>{ch.status === 'publicado' ? 'Pasar a borrador' : 'Publicar'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(buildWhatsAppCaption(ch, waChannelUrl));
+                              showToast('Texto copiado para pegar en el Canal de WhatsApp.');
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-whatsapp-500/15 hover:bg-whatsapp-500/25 border border-whatsapp-500/40 text-[11px] font-semibold text-whatsapp-400 flex items-center gap-1"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copiar WhatsApp</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditId(ch.id);
+                              setSeason(ch.season);
+                              setChapterNumber(ch.chapterNumber);
+                              setTitle(ch.title);
+                              setAirDate(ch.airDate);
+                              setStatus(ch.status);
+                              setSynopsis(ch.synopsis);
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-stone-200 flex items-center gap-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-ambar-300" />
+                            <span>Editar</span>
+                          </button>
+                          {confirmDeleteId === ch.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => deleteChapter(ch.id)}
+                                className="px-2.5 py-1.5 rounded-lg bg-carmesi-600 text-[11px] font-bold text-white"
+                              >
+                                Confirmar eliminar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1.5 rounded-lg bg-studio-800 text-[11px] text-stone-300"
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(ch.id)}
+                              className="px-2.5 py-1.5 rounded-lg bg-studio-900 hover:bg-carmesi-900/50 border border-studio-700 text-[11px] font-semibold text-carmesi-300 flex items-center gap-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Eliminar</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </main>
 
       {showSettings && (

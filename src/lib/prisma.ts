@@ -47,5 +47,29 @@ export async function ensureDatabaseTables(): Promise<void> {
       CONSTRAINT "SiteSetting_pkey" PRIMARY KEY ("key")
     );
   `);
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "PageVisit" (
+      "id" TEXT NOT NULL,
+      "visitorId" TEXT NOT NULL,
+      "sessionId" TEXT NOT NULL DEFAULT '',
+      "path" TEXT NOT NULL DEFAULT '/',
+      "referrer" TEXT NOT NULL DEFAULT 'Directo',
+      "country" TEXT NOT NULL DEFAULT '',
+      "region" TEXT NOT NULL DEFAULT '',
+      "city" TEXT NOT NULL DEFAULT '',
+      "device" TEXT NOT NULL DEFAULT 'Escritorio',
+      "browser" TEXT NOT NULL DEFAULT 'Otro',
+      "durationSec" INTEGER NOT NULL DEFAULT 0,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "PageVisit_pkey" PRIMARY KEY ("id")
+    );
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "PageVisit_createdAt_idx" ON "PageVisit"("createdAt");
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE INDEX IF NOT EXISTS "PageVisit_visitorId_idx" ON "PageVisit"("visitorId");
+  `);
   globalForPrisma.tablesReady = true;
 }

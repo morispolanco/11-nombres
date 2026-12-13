@@ -33,3 +33,23 @@ model SiteSetting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+model PageVisit {
+  id          String   @id @default(cuid())
+  visitorId   String
+  sessionId   String   @default("")
+  path        String   @default("/")
+  referrer    String   @default("Directo")
+  country     String   @default("")
+  region      String   @default("")
+  city        String   @default("")
+  device      String   @default("Escritorio")
+  browser     String   @default("Otro")
+  durationSec Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([visitorId])
+  @@index([path])
+}
