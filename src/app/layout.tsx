@@ -11,7 +11,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: 'Once Nombres — Primera Radionovela Miteca | Asunción Mita',
+  title: 'Los Once Nombres — Primera Radionovela Miteca | Asunción Mita',
   description:
     'Temporada 1: Palabra de Hombre. Gran Estreno este 12 de diciembre, todos los días a las 5:00 PM hora de Guatemala por el Canal Oficial de WhatsApp.',
 };

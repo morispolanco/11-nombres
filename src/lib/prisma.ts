@@ -1,6 +1,9 @@
 import { PrismaClient } from '@prisma/client';
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient;
+  tablesReady?: boolean;
+};
 
 export const prisma =
   globalForPrisma.prisma ??
@@ -9,3 +12,40 @@ export const prisma =
   });
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+
+/**
+ * Crea automáticamente las tablas si aún no existen en PostgreSQL,
+ * evitando errores 500 en el primer despliegue en Vercel.
+ */
+export async function ensureDatabaseTables(): Promise<void> {
+  if (globalForPrisma.tablesReady) return;
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "Episode" (
+      "id" TEXT NOT NULL,
+      "season" TEXT NOT NULL DEFAULT 'T1',
+      "chapterNumber" INTEGER NOT NULL,
+      "title" TEXT NOT NULL,
+      "airDate" TEXT NOT NULL DEFAULT '2026-12-12',
+      "status" TEXT NOT NULL DEFAULT 'publicado',
+      "synopsis" TEXT NOT NULL DEFAULT '',
+      "fileName" TEXT NOT NULL DEFAULT '',
+      "mimeType" TEXT NOT NULL DEFAULT '',
+      "fileSize" INTEGER NOT NULL DEFAULT 0,
+      "durationSec" DOUBLE PRECISION NOT NULL DEFAULT 0,
+      "audioUrl" TEXT NOT NULL DEFAULT '',
+      "blobPathname" TEXT,
+      "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "Episode_pkey" PRIMARY KEY ("id")
+    );
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "SiteSetting" (
+      "key" TEXT NOT NULL,
+      "value" TEXT NOT NULL,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT "SiteSetting_pkey" PRIMARY KEY ("key")
+    );
+  `);
+  globalForPrisma.tablesReady = true;
+}

@@ -15,11 +15,11 @@ model Episode {
   airDate       String   @default("2026-12-12")
   status        String   @default("publicado") // publicado | programado | borrador
   synopsis      String   @default("")
-  fileName      String
-  mimeType      String   @default("audio/mpeg")
+  fileName      String   @default("")
+  mimeType      String   @default("")
   fileSize      Int      @default(0)
   durationSec   Float    @default(0)
-  audioUrl      String
+  audioUrl      String   @default("")
   blobPathname  String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

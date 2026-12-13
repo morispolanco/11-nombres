@@ -31,26 +31,9 @@ body {
   animation: pulseRing 2s ease-in-out infinite;
 }
 
-@keyframes eqBounce {
-  0%, 100% { transform: scaleY(0.28); }
-  50% { transform: scaleY(1); }
-}
-.eq-bar {
-  transform-origin: bottom;
-  animation: eqBounce 0.9s ease-in-out infinite;
-}
-.eq-paused .eq-bar {
-  animation-play-state: paused;
-  transform: scaleY(0.3);
-}
-
 .photo-card img {
   transition: transform 0.5s ease;
 }
 .photo-card:hover img {
   transform: scale(1.04);
-}
-
-input[type="range"].radio-range {
-  accent-color: #f59e0b;
 }

@@ -1,33 +1,38 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { ensureDatabaseTables, prisma } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/lib/auth';
+import { isChapterReleasedForPublic } from '@/lib/constants';
 
 export const runtime = 'nodejs';
 
-function isValidAudioUrl(url: string): boolean {
-  return /^https?:\/\/.+/i.test(url);
-}
-
-function extractFileNameFromUrl(url: string): string {
-  try {
-    const pathname = new URL(url).pathname;
-    const base = pathname.split('/').filter(Boolean).pop();
-    return base ? decodeURIComponent(base) : 'capitulo.mp3';
-  } catch {
-    return 'capitulo.mp3';
-  }
-}
-
 export async function GET(request: Request) {
   try {
+    await ensureDatabaseTables();
     const { searchParams } = new URL(request.url);
     const includeAll = searchParams.get('all') === '1';
     const isAdmin = includeAll ? await isAdminAuthenticated() : false;
 
-    const episodes = await prisma.episode.findMany({
-      where: isAdmin ? undefined : { status: 'publicado' },
+    const rows = await prisma.episode.findMany({
+      where: isAdmin ? undefined : { status: { in: ['publicado', 'programado'] } },
       orderBy: [{ season: 'asc' }, { chapterNumber: 'asc' }],
+      select: {
+        id: true,
+        season: true,
+        chapterNumber: true,
+        title: true,
+        airDate: true,
+        status: true,
+        synopsis: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
+
+    const nowMs = Date.now();
+    const episodes = isAdmin
+      ? rows
+      : rows.filter(ch => isChapterReleasedForPublic(ch, nowMs));
+
     return NextResponse.json({ episodes });
   } catch (err) {
     console.error('GET /api/episodes error:', err);
@@ -41,21 +46,13 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureDatabaseTables();
     const body = await request.json();
     const title = String(body.title || '').trim();
-    const audioUrl = String(body.audioUrl || '').trim();
 
     if (!title) {
-      return NextResponse.json({ error: 'El título es obligatorio.' }, { status: 400 });
+      return NextResponse.json({ error: 'El título del capítulo es obligatorio.' }, { status: 400 });
     }
-    if (!isValidAudioUrl(audioUrl)) {
-      return NextResponse.json(
-        { error: 'Ingresa una URL válida de audio que comience con https:// o http://.' },
-        { status: 400 }
-      );
-    }
-
-    const fileName = String(body.fileName || '').trim() || extractFileNameFromUrl(audioUrl);
 
     const episode = await prisma.episode.create({
       data: {
@@ -65,18 +62,27 @@ export async function POST(request: Request) {
         airDate: String(body.airDate || '2026-12-12'),
         status: String(body.status || 'publicado'),
         synopsis: String(body.synopsis || '').trim(),
-        fileName,
-        mimeType: String(body.mimeType || 'audio/mpeg'),
-        fileSize: Math.max(0, Number(body.fileSize || 0)),
-        durationSec: Math.max(0, Number(body.durationSec || 0)),
-        audioUrl,
-        blobPathname: null,
+      },
+      select: {
+        id: true,
+        season: true,
+        chapterNumber: true,
+        title: true,
+        airDate: true,
+        status: true,
+        synopsis: true,
+        createdAt: true,
+        updatedAt: true,
       },
     });
 
     return NextResponse.json({ episode }, { status: 201 });
   } catch (err) {
     console.error('POST /api/episodes error:', err);
-    return NextResponse.json({ error: 'No se pudo guardar el capítulo.' }, { status: 500 });
+    const detail = err instanceof Error ? err.message : 'Error desconocido';
+    return NextResponse.json(
+      { error: `No se pudo guardar el capítulo (${detail}). Verifica DATABASE_URL en Vercel.` },
+      { status: 500 }
+    );
   }
 }

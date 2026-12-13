@@ -8,7 +8,7 @@ export const SEASON_NAMES: Record<string, string> = {
   T3: 'Temporada 3 · Sombra del Suchitán',
 };
 
-export interface EpisodeDTO {
+export interface ChapterDTO {
   id: string;
   season: string;
   chapterNumber: number;
@@ -16,36 +16,39 @@ export interface EpisodeDTO {
   airDate: string;
   status: string;
   synopsis: string;
-  fileName: string;
-  mimeType: string;
-  fileSize: number;
-  durationSec: number;
-  audioUrl: string;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export function formatDuration(sec: number): string {
-  const s = Math.max(0, Math.round(sec || 0));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+export interface UpcomingChapterPreview {
+  season: string;
+  chapterNumber: number;
+  title: string;
+  airDate: string;
 }
 
-export function formatMB(bytes: number): string {
-  return ((bytes || 0) / (1024 * 1024)).toFixed(2) + ' MB';
+export function isChapterReleasedForPublic(
+  ch: { status: string; airDate: string },
+  nowMs: number = Date.now()
+): boolean {
+  if (ch.status === 'publicado') return true;
+  if (ch.status === 'programado' && /^\d{4}-\d{2}-\d{2}$/.test(ch.airDate || '')) {
+    const releaseMs = Date.parse(`${ch.airDate}T17:00:00-06:00`);
+    if (Number.isFinite(releaseMs) && nowMs >= releaseMs) return true;
+  }
+  return false;
 }
 
-export function buildWhatsAppCaption(ep: EpisodeDTO, waChannelUrl: string): string {
-  const seasonLabel = SEASON_NAMES[ep.season] || ep.season;
-  const syn = ep.synopsis ? `
+export function buildWhatsAppCaption(ch: ChapterDTO, waChannelUrl: string): string {
+  const seasonLabel = SEASON_NAMES[ch.season] || ch.season;
+  const syn = ch.synopsis ? `
 
-${ep.synopsis}` : '';
-  return `🎙️ *ONCE NOMBRES* · ${seasonLabel}
-📻 *Capítulo ${ep.chapterNumber}: ${ep.title}*${syn}
+${ch.synopsis}` : '';
+  return `🎙️ *LOS ONCE NOMBRES* · ${seasonLabel}
+📻 *Capítulo ${ch.chapterNumber}: ${ch.title}*${syn}
 
 🕔 Emisión diaria 5:00 PM (hora de Guatemala)
 📍 Asunción Mita, Jutiapa
-👉 Escúchalo gratis en nuestro Canal Oficial de WhatsApp:
+👉 Escúchalo en nuestro Canal Oficial de WhatsApp:
 ${waChannelUrl}`;
 }

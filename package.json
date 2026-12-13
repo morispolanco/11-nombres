@@ -1,6 +1,6 @@
 {
-  "name": "once-nombres-radionovela",
-  "version": "1.0.0",
+  "name": "los-once-nombres-portal",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

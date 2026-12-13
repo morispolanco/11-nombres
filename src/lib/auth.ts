@@ -16,7 +16,7 @@ function signPayload(payload: string): string {
 }
 
 export function createSessionToken(): string {
-  const exp = Date.now() + 1000 * 60 * 60 * 24 * 7; // 7 days
+  const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
   const payload = `admin:${exp}`;
   const sig = signPayload(payload);
   return Buffer.from(`${payload}:${sig}`).toString('base64url');

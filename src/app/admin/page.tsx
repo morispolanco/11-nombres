@@ -4,15 +4,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Copy,
-  ExternalLink,
   EyeOff,
+  FileText,
   Globe,
   KeyRound,
-  Link2,
   Lock,
-  Mic,
   Pencil,
   Radio,
   Save,
@@ -20,27 +19,10 @@ import {
 } from 'lucide-react';
 import {
   buildWhatsAppCaption,
+  ChapterDTO,
   DEFAULT_WA_CHANNEL_URL,
-  EpisodeDTO,
-  formatDuration,
   SEASON_NAMES,
 } from '@/lib/constants';
-
-function parseDurationInput(text: string): number {
-  const clean = text.trim();
-  if (!clean) return 0;
-  if (clean.includes(':')) {
-    const parts = clean.split(':').map(Number);
-    if (parts.length === 2 && parts.every(Number.isFinite)) {
-      return Math.max(0, parts[0] * 60 + parts[1]);
-    }
-    if (parts.length === 3 && parts.every(Number.isFinite)) {
-      return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
-    }
-  }
-  const mins = Number(clean);
-  return Number.isFinite(mins) ? Math.max(0, mins * 60) : 0;
-}
 
 export default function AdminPage() {
   const [authChecked, setAuthChecked] = useState(false);
@@ -48,25 +30,21 @@ export default function AdminPage() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const [episodes, setEpisodes] = useState<EpisodeDTO[]>([]);
+  const [chapters, setChapters] = useState<ChapterDTO[]>([]);
   const [waChannelUrl, setWaChannelUrl] = useState(DEFAULT_WA_CHANNEL_URL);
   const [waDraft, setWaDraft] = useState(DEFAULT_WA_CHANNEL_URL);
   const [showSettings, setShowSettings] = useState(false);
 
-  // Episode URL Form
+  // Chapter Form (text only)
   const [editId, setEditId] = useState('');
-  const [audioUrl, setAudioUrl] = useState('');
   const [season, setSeason] = useState('T1');
   const [chapterNumber, setChapterNumber] = useState(1);
   const [title, setTitle] = useState('');
   const [airDate, setAirDate] = useState('2026-12-12');
   const [status, setStatus] = useState('publicado');
   const [synopsis, setSynopsis] = useState('');
-  const [durationText, setDurationText] = useState('');
-  const [detectedDuration, setDetectedDuration] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
-  // Filters & Delete confirm
   const [filterSeason, setFilterSeason] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -74,7 +52,7 @@ export default function AdminPage() {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(prev => (prev === msg ? null : prev)), 3200);
+    setTimeout(() => setToastMsg(prev => (prev === msg ? null : prev)), 4000);
   };
 
   const loadAdminData = async () => {
@@ -84,7 +62,7 @@ export default function AdminPage() {
     ]);
     if (epRes.ok) {
       const data = await epRes.json();
-      setEpisodes(data.episodes || []);
+      setChapters(data.episodes || []);
     }
     if (setRes.ok) {
       const sdata = await setRes.json();
@@ -108,9 +86,9 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (editId) return;
-    const nums = episodes.filter(e => e.season === season).map(e => e.chapterNumber);
+    const nums = chapters.filter(c => c.season === season).map(c => c.chapterNumber);
     setChapterNumber(nums.length ? Math.max(...nums) + 1 : 1);
-  }, [episodes, season, editId]);
+  }, [chapters, season, editId]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,9 +102,9 @@ export default function AdminPage() {
       setAuthenticated(true);
       setPinInput('');
       loadAdminData();
-      showToast('Bienvenido a la Cabina de Producción.');
+      showToast('Bienvenido a la administración de Los Once Nombres.');
     } else {
-      setPinError('PIN incorrecto. Verifica la variable ADMIN_PIN (por defecto 1937).');
+      setPinError('PIN incorrecto. Verifica ADMIN_PIN (por defecto 1937).');
     }
   };
 
@@ -137,55 +115,39 @@ export default function AdminPage() {
 
   const resetForm = () => {
     setEditId('');
-    setAudioUrl('');
     setTitle('');
     setAirDate('2026-12-12');
     setStatus('publicado');
     setSynopsis('');
-    setDurationText('');
-    setDetectedDuration(0);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUrl = audioUrl.trim();
-    if (!/^https?:\/\/.+/i.test(cleanUrl)) {
-      showToast('Ingresa una URL válida de audio que comience con https:// o http://');
-      return;
-    }
     if (!title.trim()) {
       showToast('Escribe un título para el capítulo.');
       return;
     }
 
-    const finalDuration = durationText.trim()
-      ? parseDurationInput(durationText)
-      : detectedDuration;
-
     setSubmitting(true);
     try {
-      const payload = {
-        audioUrl: cleanUrl,
-        season,
-        chapterNumber,
-        title: title.trim(),
-        airDate,
-        status,
-        synopsis: synopsis.trim(),
-        durationSec: finalDuration,
-      };
-
       const res = await fetch(editId ? `/api/episodes/${editId}` : '/api/episodes', {
         method: editId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          season,
+          chapterNumber,
+          title: title.trim(),
+          airDate,
+          status,
+          synopsis: synopsis.trim(),
+        }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        showToast(err.error || 'Error guardando el capítulo.');
+        showToast(data.error || 'Error guardando el capítulo.');
       } else {
-        showToast(editId ? 'Capítulo actualizado.' : 'Capítulo guardado y enlazado correctamente.');
+        showToast(editId ? 'Capítulo actualizado.' : 'Capítulo guardado en el índice.');
         resetForm();
         await loadAdminData();
       }
@@ -194,20 +156,20 @@ export default function AdminPage() {
     }
   };
 
-  const togglePublish = async (ep: EpisodeDTO) => {
-    const nextStatus = ep.status === 'publicado' ? 'borrador' : 'publicado';
-    const res = await fetch(`/api/episodes/${ep.id}`, {
+  const togglePublish = async (ch: ChapterDTO) => {
+    const nextStatus = ch.status === 'publicado' ? 'borrador' : 'publicado';
+    const res = await fetch(`/api/episodes/${ch.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: nextStatus }),
     });
     if (res.ok) {
-      showToast(nextStatus === 'publicado' ? 'Capítulo publicado en el portal.' : 'Capítulo movido a borrador.');
+      showToast(nextStatus === 'publicado' ? 'Capítulo publicado en el índice.' : 'Capítulo movido a borrador.');
       loadAdminData();
     }
   };
 
-  const deleteEpisode = async (id: string) => {
+  const deleteChapter = async (id: string) => {
     const res = await fetch(`/api/episodes/${id}`, { method: 'DELETE' });
     if (res.ok) {
       setConfirmDeleteId(null);
@@ -227,27 +189,24 @@ export default function AdminPage() {
       setShowSettings(false);
       showToast('Enlace del canal de WhatsApp actualizado.');
     } else {
-      showToast('Ingresa una URL válida que empiece con https://');
+      showToast('Ingresa una URL válida que comience con https://');
     }
   };
 
   const filtered = useMemo(
     () =>
-      episodes.filter(
-        ep =>
-          (filterSeason === 'all' || ep.season === filterSeason) &&
-          (filterStatus === 'all' || ep.status === filterStatus)
+      chapters.filter(
+        ch =>
+          (filterSeason === 'all' || ch.season === filterSeason) &&
+          (filterStatus === 'all' || ch.status === filterStatus)
       ),
-    [episodes, filterSeason, filterStatus]
+    [chapters, filterSeason, filterStatus]
   );
-
-  const totalSec = episodes.reduce((a, b) => a + (b.durationSec || 0), 0);
-  const validPreviewUrl = /^https?:\/\/.+/i.test(audioUrl.trim()) ? audioUrl.trim() : '';
 
   if (!authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center text-stone-400 text-sm">
-        Verificando sesión de Cabina...
+        Verificando sesión...
       </div>
     );
   }
@@ -264,8 +223,8 @@ export default function AdminPage() {
               <Lock className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="font-serif text-xl font-bold text-marfil">Cabina de Producción</h1>
-              <p className="text-xs text-stone-400">Once Nombres · Acceso /admin</p>
+              <h1 className="font-serif text-xl font-bold text-marfil">Administración</h1>
+              <p className="text-xs text-stone-400">Los Once Nombres · /admin</p>
             </div>
           </div>
 
@@ -274,7 +233,7 @@ export default function AdminPage() {
             inputMode="numeric"
             value={pinInput}
             onChange={e => setPinInput(e.target.value)}
-            placeholder="Ingresa el PIN de productor"
+            placeholder="Ingresa el PIN"
             autoFocus
             className="w-full bg-studio-950 border border-studio-700 rounded-xl px-4 py-3 text-center tracking-widest text-marfil focus:outline-none focus:border-ambar-400"
           />
@@ -285,7 +244,7 @@ export default function AdminPage() {
             type="submit"
             className="w-full py-3 rounded-xl bg-ambar-500 hover:bg-ambar-600 text-studio-950 font-bold text-sm transition"
           >
-            Entrar a Administración
+            Entrar
           </button>
 
           <Link href="/" className="block text-center text-xs text-stone-400 hover:text-ambar-300">
@@ -305,8 +264,8 @@ export default function AdminPage() {
               <Radio className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="font-serif text-lg font-bold text-marfil">Once Nombres · Admin</h1>
-              <p className="text-[11px] text-ambar-300">Gestión de Capítulos por URL Externa</p>
+              <h1 className="font-serif text-lg font-bold text-marfil">Los Once Nombres · Admin</h1>
+              <p className="text-[11px] text-ambar-300">Índice de Capítulos Comentados</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -342,72 +301,34 @@ export default function AdminPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
             <p className="text-[11px] uppercase tracking-wider text-stone-400">Total de capítulos</p>
-            <p className="font-serif text-2xl font-bold text-marfil mt-1">{episodes.length}</p>
+            <p className="font-serif text-2xl font-bold text-marfil mt-1">{chapters.length}</p>
           </div>
           <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
-            <p className="text-[11px] uppercase tracking-wider text-stone-400">Publicados en portal</p>
+            <p className="text-[11px] uppercase tracking-wider text-stone-400">Publicados</p>
             <p className="font-serif text-2xl font-bold text-whatsapp-400 mt-1">
-              {episodes.filter(e => e.status === 'publicado').length}
+              {chapters.filter(c => c.status === 'publicado').length}
             </p>
           </div>
           <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4">
-            <p className="text-[11px] uppercase tracking-wider text-stone-400">Duración acumulada</p>
-            <p className="font-serif text-2xl font-bold text-ambar-300 mt-1">{formatDuration(totalSec)}</p>
+            <p className="text-[11px] uppercase tracking-wider text-stone-400">Programados (5:00 PM GT)</p>
+            <p className="font-serif text-2xl font-bold text-ambar-300 mt-1">
+              {chapters.filter(c => c.status === 'programado').length}
+            </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Episode Form */}
+          {/* Form */}
           <form onSubmit={handleSubmit} className="lg:col-span-5 rounded-3xl bg-studio-900 border border-studio-700 p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-serif text-xl font-bold text-marfil flex items-center gap-2">
-                <Link2 className="w-5 h-5 text-ambar-400" />
-                <span>{editId ? `Editando Capítulo ${chapterNumber}` : 'Registrar capítulo por URL'}</span>
+                <FileText className="w-5 h-5 text-ambar-400" />
+                <span>{editId ? `Editando Capítulo ${chapterNumber}` : 'Nuevo capítulo comentado'}</span>
               </h2>
               {editId && (
                 <button type="button" onClick={resetForm} className="text-xs text-stone-400 hover:text-ambar-300 underline">
                   Cancelar
                 </button>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-stone-300">URL directa del archivo de audio (MP3, M4A, OGG, WAV)</label>
-              <input
-                type="url"
-                required
-                value={audioUrl}
-                onChange={e => setAudioUrl(e.target.value)}
-                placeholder="https://tu-servidor.com/audios/once-nombres-cap01.mp3"
-                className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2.5 text-xs text-marfil focus:outline-none focus:border-ambar-400"
-              />
-              <p className="text-[11px] text-stone-400">
-                Pega el enlace directo al archivo alojado en tu servidor (Cloudflare R2, S3, Archive.org, cPanel, etc.).
-              </p>
-
-              {validPreviewUrl && (
-                <div className="mt-2 rounded-xl bg-studio-950 border border-studio-700 p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-stone-400">
-                    <span>Vista previa del audio</span>
-                    <span className="font-mono text-whatsapp-400">
-                      {detectedDuration > 0 ? formatDuration(detectedDuration) : 'Detectando duración...'}
-                    </span>
-                  </div>
-                  <audio
-                    key={validPreviewUrl}
-                    controls
-                    preload="metadata"
-                    src={validPreviewUrl}
-                    onLoadedMetadata={e => {
-                      const d = e.currentTarget.duration;
-                      if (Number.isFinite(d) && d > 0) {
-                        setDetectedDuration(d);
-                        if (!durationText.trim()) setDurationText(formatDuration(d));
-                      }
-                    }}
-                    className="w-full h-9"
-                  />
-                </div>
               )}
             </div>
 
@@ -443,29 +364,19 @@ export default function AdminPage() {
                 required
                 value={title}
                 onChange={e => setTitle(e.target.value)}
-                placeholder="Ej.: El juramento en el puente de Tamasulapa"
+                placeholder="Ej.: El puesto y el camión"
                 className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-sm text-marfil"
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-stone-300">Fecha (5 PM)</label>
+                <label className="text-xs font-semibold text-stone-300">Fecha (5:00 PM GT)</label>
                 <input
                   type="date"
                   value={airDate}
                   onChange={e => setAirDate(e.target.value)}
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-2.5 py-2 text-xs text-marfil"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-stone-300">Duración</label>
-                <input
-                  type="text"
-                  value={durationText}
-                  onChange={e => setDurationText(e.target.value)}
-                  placeholder="30:00"
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-2.5 py-2 text-xs font-mono text-marfil"
+                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
                 />
               </div>
               <div className="space-y-1">
@@ -473,23 +384,23 @@ export default function AdminPage() {
                 <select
                   value={status}
                   onChange={e => setStatus(e.target.value)}
-                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-2 py-2 text-xs text-marfil"
+                  className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil"
                 >
                   <option value="publicado">Publicado</option>
-                  <option value="programado">Programado</option>
+                  <option value="programado">Programado (5:00 PM)</option>
                   <option value="borrador">Borrador</option>
                 </select>
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-stone-300">Sinopsis para portal y WhatsApp</label>
+              <label className="text-xs font-semibold text-stone-300">Comentario / resumen del capítulo</label>
               <textarea
-                rows={3}
+                rows={7}
                 value={synopsis}
                 onChange={e => setSynopsis(e.target.value)}
-                placeholder="Breve gancho del capítulo..."
-                className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2 text-xs text-marfil resize-none"
+                placeholder="Escribe aquí el comentario o resumen del capítulo..."
+                className="w-full bg-studio-950 border border-studio-700 rounded-xl px-3 py-2.5 text-xs text-marfil leading-relaxed resize-y"
               />
             </div>
 
@@ -503,11 +414,11 @@ export default function AdminPage() {
             </button>
           </form>
 
-          {/* Episodes List */}
+          {/* List */}
           <div className="lg:col-span-7 rounded-3xl bg-studio-900 border border-studio-700 p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="font-serif text-xl font-bold text-marfil flex items-center gap-2">
-                <Mic className="w-5 h-5 text-ambar-400" />
+                <BookOpen className="w-5 h-5 text-ambar-400" />
                 <span>Capítulos registrados</span>
               </h2>
               <div className="flex gap-2">
@@ -536,77 +447,60 @@ export default function AdminPage() {
 
             {filtered.length === 0 ? (
               <div className="rounded-2xl bg-studio-950/60 border border-dashed border-studio-700 p-8 text-center text-xs text-stone-400">
-                Aún no hay capítulos en esta vista. Pega la URL de tu primer audio en el formulario.
+                Aún no hay capítulos en esta vista. Registra el primero desde el formulario.
               </div>
             ) : (
               <div className="space-y-3">
-                {filtered.map(ep => (
-                  <div key={ep.id} className="rounded-2xl bg-studio-950/85 border border-studio-700 p-4 space-y-3">
+                {filtered.map(ch => (
+                  <div key={ch.id} className="rounded-2xl bg-studio-950/85 border border-studio-700 p-4 space-y-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border border-studio-600 text-ambar-300">
-                          {ep.status}
+                          {ch.status}
                         </span>
                         <span className="text-[11px] font-semibold text-ambar-300">
-                          {SEASON_NAMES[ep.season] || ep.season}
+                          {SEASON_NAMES[ch.season] || ch.season}
                         </span>
-                        <span className="text-[11px] text-stone-400 font-mono">
-                          {ep.airDate} · {formatDuration(ep.durationSec)}
-                        </span>
+                        <span className="text-[11px] text-stone-400 font-mono">{ch.airDate}</span>
                       </div>
                       <h3 className="font-serif text-base font-bold text-marfil">
-                        Cap. {ep.chapterNumber}: {ep.title}
+                        Cap. {ch.chapterNumber}: {ch.title}
                       </h3>
-                      {ep.synopsis && <p className="text-xs text-stone-400">{ep.synopsis}</p>}
-                      <p className="text-[11px] text-stone-500 truncate" title={ep.audioUrl}>
-                        URL: {ep.audioUrl}
-                      </p>
+                      {ch.synopsis && (
+                        <p className="text-xs text-stone-400 whitespace-pre-line line-clamp-3">{ch.synopsis}</p>
+                      )}
                     </div>
-
-                    <audio controls preload="metadata" src={ep.audioUrl} className="w-full h-9" />
 
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => togglePublish(ep)}
+                        onClick={() => togglePublish(ch)}
                         className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-marfil flex items-center gap-1"
                       >
-                        {ep.status === 'publicado' ? <EyeOff className="w-3.5 h-3.5 text-whatsapp-400" /> : <Globe className="w-3.5 h-3.5 text-whatsapp-400" />}
-                        <span>{ep.status === 'publicado' ? 'Pasar a borrador' : 'Publicar'}</span>
+                        {ch.status === 'publicado' ? <EyeOff className="w-3.5 h-3.5 text-whatsapp-400" /> : <Globe className="w-3.5 h-3.5 text-whatsapp-400" />}
+                        <span>{ch.status === 'publicado' ? 'Pasar a borrador' : 'Publicar'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={async () => {
-                          await navigator.clipboard.writeText(buildWhatsAppCaption(ep, waChannelUrl));
-                          showToast('Texto promocional copiado para WhatsApp.');
+                          await navigator.clipboard.writeText(buildWhatsAppCaption(ch, waChannelUrl));
+                          showToast('Texto copiado para pegar en el Canal de WhatsApp.');
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-whatsapp-500/15 hover:bg-whatsapp-500/25 border border-whatsapp-500/40 text-[11px] font-semibold text-whatsapp-400 flex items-center gap-1"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         <span>Copiar WhatsApp</span>
                       </button>
-                      <a
-                        href={ep.audioUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-stone-200 flex items-center gap-1"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 text-ambar-300" />
-                        <span>Abrir URL</span>
-                      </a>
                       <button
                         type="button"
                         onClick={() => {
-                          setEditId(ep.id);
-                          setAudioUrl(ep.audioUrl);
-                          setSeason(ep.season);
-                          setChapterNumber(ep.chapterNumber);
-                          setTitle(ep.title);
-                          setAirDate(ep.airDate);
-                          setStatus(ep.status);
-                          setSynopsis(ep.synopsis);
-                          setDetectedDuration(ep.durationSec);
-                          setDurationText(ep.durationSec > 0 ? formatDuration(ep.durationSec) : '');
+                          setEditId(ch.id);
+                          setSeason(ch.season);
+                          setChapterNumber(ch.chapterNumber);
+                          setTitle(ch.title);
+                          setAirDate(ch.airDate);
+                          setStatus(ch.status);
+                          setSynopsis(ch.synopsis);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-600 text-[11px] font-semibold text-stone-200 flex items-center gap-1"
@@ -614,11 +508,11 @@ export default function AdminPage() {
                         <Pencil className="w-3.5 h-3.5 text-ambar-300" />
                         <span>Editar</span>
                       </button>
-                      {confirmDeleteId === ep.id ? (
+                      {confirmDeleteId === ch.id ? (
                         <>
                           <button
                             type="button"
-                            onClick={() => deleteEpisode(ep.id)}
+                            onClick={() => deleteChapter(ch.id)}
                             className="px-2.5 py-1.5 rounded-lg bg-carmesi-600 text-[11px] font-bold text-white"
                           >
                             Confirmar eliminar
@@ -634,7 +528,7 @@ export default function AdminPage() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setConfirmDeleteId(ep.id)}
+                          onClick={() => setConfirmDeleteId(ch.id)}
                           className="px-2.5 py-1.5 rounded-lg bg-studio-900 hover:bg-carmesi-900/50 border border-studio-700 text-[11px] font-semibold text-carmesi-300 flex items-center gap-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

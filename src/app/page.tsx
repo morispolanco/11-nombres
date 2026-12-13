@@ -1,42 +1,76 @@
 import PublicPortal from '@/components/PublicPortal';
-import { prisma } from '@/lib/prisma';
-import { DEFAULT_WA_CHANNEL_URL, EpisodeDTO } from '@/lib/constants';
+import { ensureDatabaseTables, prisma } from '@/lib/prisma';
+import {
+  ChapterDTO,
+  DEFAULT_WA_CHANNEL_URL,
+  isChapterReleasedForPublic,
+  UpcomingChapterPreview,
+} from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  let episodes: EpisodeDTO[] = [];
+  let chapters: ChapterDTO[] = [];
+  let nextUpcoming: UpcomingChapterPreview | null = null;
   let waChannelUrl = DEFAULT_WA_CHANNEL_URL;
 
   try {
-    const [epRows, setting] = await Promise.all([
+    await ensureDatabaseTables();
+    const [rows, setting] = await Promise.all([
       prisma.episode.findMany({
-        where: { status: 'publicado' },
+        where: { status: { in: ['publicado', 'programado'] } },
         orderBy: [{ season: 'asc' }, { chapterNumber: 'asc' }],
+        select: {
+          id: true,
+          season: true,
+          chapterNumber: true,
+          title: true,
+          airDate: true,
+          status: true,
+          synopsis: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
       prisma.siteSetting.findUnique({ where: { key: 'wa_channel_url' } }),
     ]);
 
-    episodes = epRows.map(e => ({
-      id: e.id,
-      season: e.season,
-      chapterNumber: e.chapterNumber,
-      title: e.title,
-      airDate: e.airDate,
-      status: e.status,
-      synopsis: e.synopsis,
-      fileName: e.fileName,
-      mimeType: e.mimeType,
-      fileSize: e.fileSize,
-      durationSec: e.durationSec,
-      audioUrl: e.audioUrl,
-      createdAt: e.createdAt.toISOString(),
-      updatedAt: e.updatedAt.toISOString(),
+    const nowMs = Date.now();
+    const released = rows.filter(c => isChapterReleasedForPublic(c, nowMs));
+    const upcoming = rows
+      .filter(c => c.status === 'programado' && !isChapterReleasedForPublic(c, nowMs))
+      .sort((a, b) => a.airDate.localeCompare(b.airDate) || a.chapterNumber - b.chapterNumber);
+
+    if (upcoming.length > 0) {
+      nextUpcoming = {
+        season: upcoming[0].season,
+        chapterNumber: upcoming[0].chapterNumber,
+        title: upcoming[0].title,
+        airDate: upcoming[0].airDate,
+      };
+    }
+
+    chapters = released.map(c => ({
+      id: c.id,
+      season: c.season,
+      chapterNumber: c.chapterNumber,
+      title: c.title,
+      airDate: c.airDate,
+      status: c.status,
+      synopsis: c.synopsis,
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt.toISOString(),
     }));
     if (setting?.value) waChannelUrl = setting.value;
   } catch {
-    // Graceful fallback before first prisma db push
+    // Graceful empty render if DATABASE_URL is not configured yet
   }
 
-  return <PublicPortal initialEpisodes={episodes} waChannelUrl={waChannelUrl} />;
+  return (
+    <PublicPortal
+      initialChapters={chapters}
+      nextUpcoming={nextUpcoming}
+      waChannelUrl={waChannelUrl}
+    />
+  );
 }
