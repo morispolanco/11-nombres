@@ -10,9 +10,15 @@ import {
   MonitorSmartphone,
   RefreshCw,
   Share2,
+  ShieldCheck,
   Trash2,
+  UserX,
   Users,
 } from 'lucide-react';
+import {
+  EXCLUDE_SELF_STORAGE_KEY,
+  VISITOR_ID_STORAGE_KEY,
+} from '@/components/AnalyticsTracker';
 
 type BreakdownItem = {
   label: string;
@@ -23,6 +29,7 @@ type BreakdownItem = {
 
 type AnalyticsData = {
   range: string;
+  excludeAdminSession: boolean;
   summary: {
     totalVisits: number;
     uniqueVisitors: number;
@@ -118,6 +125,19 @@ export default function AdminAnalytics({ onNotify }: { onNotify: (msg: string) =
   const [error, setError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const [excludeThisBrowser, setExcludeThisBrowser] = useState(false);
+  const [excludeAdminSession, setExcludeAdminSession] = useState(true);
+  const [savingExclusion, setSavingExclusion] = useState(false);
+  const [purgingOwn, setPurgingOwn] = useState(false);
+
+  useEffect(() => {
+    try {
+      setExcludeThisBrowser(window.localStorage.getItem(EXCLUDE_SELF_STORAGE_KEY) === '1');
+    } catch {
+      setExcludeThisBrowser(false);
+    }
+  }, []);
+
   const loadAnalytics = useCallback(async (selectedRange: string) => {
     setLoading(true);
     setError('');
@@ -128,6 +148,9 @@ export default function AdminAnalytics({ onNotify }: { onNotify: (msg: string) =
         setError(payload.error || 'No se pudo cargar la analítica.');
       } else {
         setData(payload);
+        if (typeof payload.excludeAdminSession === 'boolean') {
+          setExcludeAdminSession(payload.excludeAdminSession);
+        }
       }
     } catch {
       setError('Error de red al consultar la analítica.');
@@ -139,6 +162,83 @@ export default function AdminAnalytics({ onNotify }: { onNotify: (msg: string) =
   useEffect(() => {
     loadAnalytics(range);
   }, [range, loadAnalytics]);
+
+  const toggleExcludeThisBrowser = () => {
+    const next = !excludeThisBrowser;
+    try {
+      if (next) {
+        window.localStorage.setItem(EXCLUDE_SELF_STORAGE_KEY, '1');
+      } else {
+        window.localStorage.removeItem(EXCLUDE_SELF_STORAGE_KEY);
+      }
+      setExcludeThisBrowser(next);
+      onNotify(
+        next
+          ? 'Este navegador quedó excluido de la analítica (incluso al cerrar sesión).'
+          : 'Este navegador volverá a contarse en la analítica.'
+      );
+    } catch {
+      onNotify('No se pudo guardar la preferencia en este navegador.');
+    }
+  };
+
+  const toggleExcludeAdminSession = async () => {
+    const next = !excludeAdminSession;
+    setSavingExclusion(true);
+    try {
+      const res = await fetch('/api/analytics', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ excludeAdminSession: next }),
+      });
+      if (res.ok) {
+        setExcludeAdminSession(next);
+        onNotify(
+          next
+            ? 'Las visitas con sesión de administrador abierta no se contarán.'
+            : 'Ahora sí se contarán las visitas con sesión de administrador abierta.'
+        );
+      } else {
+        onNotify('No se pudo actualizar la preferencia.');
+      }
+    } finally {
+      setSavingExclusion(false);
+    }
+  };
+
+  const handlePurgeOwnVisits = async () => {
+    let myVisitorId = '';
+    try {
+      myVisitorId = window.localStorage.getItem(VISITOR_ID_STORAGE_KEY) || '';
+    } catch {
+      myVisitorId = '';
+    }
+    if (!myVisitorId) {
+      onNotify('Este navegador aún no tiene visitas previas registradas.');
+      return;
+    }
+
+    setPurgingOwn(true);
+    try {
+      const res = await fetch(`/api/analytics?visitorId=${encodeURIComponent(myVisitorId)}`, {
+        method: 'DELETE',
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const count = Number(payload.deleted || 0);
+        onNotify(
+          count > 0
+            ? `Se eliminaron ${count} visita(s) previas de este navegador.`
+            : 'No había visitas previas de este navegador en el registro.'
+        );
+        loadAnalytics(range);
+      } else {
+        onNotify('No se pudieron eliminar tus visitas previas.');
+      }
+    } finally {
+      setPurgingOwn(false);
+    }
+  };
 
   const handleReset = async () => {
     const res = await fetch('/api/analytics', { method: 'DELETE' });
@@ -218,9 +318,71 @@ export default function AdminAnalytics({ onNotify }: { onNotify: (msg: string) =
               className="px-3 py-1.5 rounded-xl bg-studio-950 hover:bg-carmesi-900/40 border border-studio-700 text-xs text-carmesi-300 flex items-center gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reiniciar</span>
+              <span className="hidden sm:inline">Reiniciar todo</span>
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Self-exclusion bar */}
+      <div className="rounded-2xl bg-studio-900 border border-studio-700 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-ambar-500/15 border border-ambar-400/30 flex items-center justify-center shrink-0 mt-0.5">
+            <ShieldCheck className="w-4 h-4 text-ambar-300" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-marfil">Exclusión de visitas propias</h3>
+            <p className="text-[11px] text-stone-400 mt-0.5">
+              Evita que tus propias pruebas en el portal alteren las estadísticas de audiencia.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggleExcludeThisBrowser}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-2 ${
+              excludeThisBrowser
+                ? 'bg-whatsapp-500/15 border-whatsapp-500/50 text-whatsapp-400'
+                : 'bg-studio-950 border-studio-700 text-stone-300 hover:border-ambar-400/50'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                excludeThisBrowser ? 'bg-whatsapp-400' : 'bg-stone-500'
+              }`}
+            />
+            <span>Excluir este navegador: {excludeThisBrowser ? 'Sí' : 'No'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleExcludeAdminSession}
+            disabled={savingExclusion}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-2 disabled:opacity-60 ${
+              excludeAdminSession
+                ? 'bg-whatsapp-500/15 border-whatsapp-500/50 text-whatsapp-400'
+                : 'bg-studio-950 border-studio-700 text-stone-300 hover:border-ambar-400/50'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                excludeAdminSession ? 'bg-whatsapp-400' : 'bg-stone-500'
+              }`}
+            />
+            <span>Ignorar sesión admin: {excludeAdminSession ? 'Sí' : 'No'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePurgeOwnVisits}
+            disabled={purgingOwn}
+            className="px-3 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 border border-studio-600 text-xs text-stone-200 flex items-center gap-1.5 disabled:opacity-50"
+          >
+            <UserX className="w-3.5 h-3.5 text-ambar-300" />
+            <span>{purgingOwn ? 'Limpiando...' : 'Borrar mis visitas previas'}</span>
+          </button>
         </div>
       </div>
 

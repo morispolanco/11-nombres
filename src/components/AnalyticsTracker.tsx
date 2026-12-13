@@ -3,6 +3,9 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
+export const EXCLUDE_SELF_STORAGE_KEY = 'once_nombres_exclude_self';
+export const VISITOR_ID_STORAGE_KEY = 'once_nombres_vid';
+
 function getOrCreateStorageId(storage: Storage, key: string): string {
   try {
     let existing = storage.getItem(key);
@@ -19,18 +22,27 @@ function getOrCreateStorageId(storage: Storage, key: string): string {
   }
 }
 
+function isSelfExcluded(): boolean {
+  try {
+    return window.localStorage.getItem(EXCLUDE_SELF_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export default function AnalyticsTracker() {
   const pathname = usePathname();
 
   useEffect(() => {
     if (!pathname || pathname.startsWith('/admin')) return;
+    if (isSelfExcluded()) return;
 
     let cancelled = false;
     let visitId = '';
     let accumulatedMs = 0;
     let visibleSince = document.visibilityState === 'visible' ? Date.now() : null;
 
-    const visitorId = getOrCreateStorageId(window.localStorage, 'once_nombres_vid');
+    const visitorId = getOrCreateStorageId(window.localStorage, VISITOR_ID_STORAGE_KEY);
     const sessionId = getOrCreateStorageId(window.sessionStorage, 'once_nombres_sid');
     const params = new URLSearchParams(window.location.search);
     const utmSource = params.get('utm_source') || '';
@@ -41,7 +53,7 @@ export default function AnalyticsTracker() {
     };
 
     const sendHeartbeat = (useBeacon = false) => {
-      if (!visitId) return;
+      if (!visitId || isSelfExcluded()) return;
       const durationSec = getElapsedSec();
       if (durationSec <= 0) return;
 

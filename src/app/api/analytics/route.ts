@@ -3,6 +3,7 @@ import { prisma, ensureDatabaseTables } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/lib/auth';
 
 const regionDisplay = new Intl.DisplayNames(['es'], { type: 'region' });
+const EXCLUDE_ADMIN_SETTING_KEY = 'exclude_admin_visits';
 
 function countryLabel(code: string): string {
   if (!code) return 'Desconocido';
@@ -52,11 +53,18 @@ export async function GET(req: NextRequest) {
       since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     }
 
-    const visits = await prisma.pageVisit.findMany({
-      where: since ? { createdAt: { gte: since } } : undefined,
-      orderBy: { createdAt: 'desc' },
-      take: 5000,
-    });
+    const [visits, excludeSetting] = await Promise.all([
+      prisma.pageVisit.findMany({
+        where: since ? { createdAt: { gte: since } } : undefined,
+        orderBy: { createdAt: 'desc' },
+        take: 5000,
+      }),
+      prisma.siteSetting.findUnique({
+        where: { key: EXCLUDE_ADMIN_SETTING_KEY },
+      }),
+    ]);
+
+    const excludeAdminSession = excludeSetting ? excludeSetting.value !== 'false' : true;
 
     const totalVisits = visits.length;
     const uniqueVisitorSet = new Set<string>();
@@ -179,6 +187,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       range,
+      excludeAdminSession,
       summary: {
         totalVisits,
         uniqueVisitors: uniqueVisitorSet.size,
@@ -205,16 +214,48 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function PATCH(req: NextRequest) {
   try {
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
     await ensureDatabaseTables();
-    await prisma.pageVisit.deleteMany({});
-    return NextResponse.json({ ok: true });
+
+    const body = await req.json().catch(() => ({}));
+    const excludeAdminSession = Boolean(body.excludeAdminSession);
+
+    await prisma.siteSetting.upsert({
+      where: { key: EXCLUDE_ADMIN_SETTING_KEY },
+      update: { value: excludeAdminSession ? 'true' : 'false' },
+      create: { key: EXCLUDE_ADMIN_SETTING_KEY, value: excludeAdminSession ? 'true' : 'false' },
+    });
+
+    return NextResponse.json({ ok: true, excludeAdminSession });
+  } catch (error) {
+    console.error('PATCH /api/analytics error:', error);
+    return NextResponse.json({ error: 'No se pudo guardar la preferencia' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+    }
+    await ensureDatabaseTables();
+
+    const visitorId = req.nextUrl.searchParams.get('visitorId')?.trim();
+    if (visitorId) {
+      const result = await prisma.pageVisit.deleteMany({
+        where: { visitorId },
+      });
+      return NextResponse.json({ ok: true, deleted: result.count });
+    }
+
+    const result = await prisma.pageVisit.deleteMany({});
+    return NextResponse.json({ ok: true, deleted: result.count });
   } catch (error) {
     console.error('DELETE /api/analytics error:', error);
-    return NextResponse.json({ error: 'No se pudieron reiniciar los registros' }, { status: 500 });
+    return NextResponse.json({ error: 'No se pudieron eliminar los registros' }, { status: 500 });
   }
 }

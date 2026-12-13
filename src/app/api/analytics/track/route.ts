@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, ensureDatabaseTables } from '@/lib/prisma';
+import { isAdminAuthenticated } from '@/lib/auth';
 
 const BOT_REGEX =
   /bot|crawler|spider|slurp|mediapartners|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|headless|lighthouse|pingdom|uptimerobot|vercel/i;
@@ -91,6 +92,16 @@ export async function POST(req: NextRequest) {
     }
 
     await ensureDatabaseTables();
+
+    if (await isAdminAuthenticated()) {
+      const setting = await prisma.siteSetting.findUnique({
+        where: { key: 'exclude_admin_visits' },
+      });
+      const excludeAdmin = setting ? setting.value !== 'false' : true;
+      if (excludeAdmin) {
+        return NextResponse.json({ ok: true, ignored: true });
+      }
+    }
 
     if (action === 'heartbeat') {
       const visitId = typeof body.visitId === 'string' ? body.visitId.trim() : '';
